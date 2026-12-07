@@ -129,6 +129,42 @@ smplrClient.getPolygonCenter({
 
 - `polygon` - the polygon you want to get the center for. It has the same schema as the coordinates from the [polygon data layers](/api-reference/space/data-layers#polygon-layer).
 
+## growPolygon
+
+To grow or shrink a polygon by a fixed distance, you can call the following query. Every edge moves by the same distance, so long and short sides move alike, unlike scaling the polygon about its center. This is useful to draw a band just outside a building's facade, for example from [getLevelAutomaticGround](/api-reference/queryclient/levels-rooms#getlevelautomaticground), or to keep a data layer clear of the walls.
+
+```ts
+smplrClient.growPolygon({
+  polygon: {
+    levelIndex: number
+    x: number
+    z: number
+  }[] | {
+    levelIndex: number
+    x: number
+    z: number
+  }[][]
+  distance: number
+}): {
+  levelIndex: number
+  x: number
+  z: number
+}[] | {
+  levelIndex: number
+  x: number
+  z: number
+}[][]
+```
+
+- `polygon` - the polygon you want to grow or shrink. It has the same schema as the coordinates from the [polygon data layers](/api-reference/space/data-layers#polygon-layer). It must be a valid simple polygon: it does not cross or touch itself, it has an area, and its holes are inside its outer ring and do not overlap each other (a hole may touch the outer ring or another hole at a single point).
+- `distance` - how far each edge moves, in meters. A positive value grows the polygon, a negative value shrinks it. Holes move the other way by the same distance: growing the polygon shrinks its holes, shrinking it grows them.
+
+Returns the polygon in the same shape as the input: a single ring for a single ring, and a list of rings (outer ring first, then holes) for a polygon with holes. Corners stay sharp, but a very sharp corner is cut off where its tip would go further than 5 times `distance`. A hole that shrinks away is left out of the result. A single ring always comes back as a single ring, even when growing it closes a hole, for example a U shape whose arms meet. The points do not keep the input's order or starting point.
+
+Returns an empty array when shrinking splits the polygon into several pieces or makes it disappear.
+
+Throws an error when the polygon has fewer than 3 points, when it is not a valid simple polygon, or when `distance` is not a finite number.
+
 ## getPointsBoundingBox
 
 To get the bounding box of a set of points, you can call the following query. The bounding box is defined as a polygon which is always straight with respect to the (x, z) axes.
