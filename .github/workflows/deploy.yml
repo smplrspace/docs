@@ -11,44 +11,11 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - name: Build the Slack message
-        run: |
-          jq -n \
-            --arg state "$SLACK_STATE" \
-            --arg workflow "$GITHUB_WORKFLOW" \
-            --arg refName "$GITHUB_REF_NAME" \
-            --arg serverUrl "$GITHUB_SERVER_URL" \
-            --arg repository "$GITHUB_REPOSITORY" \
-            --arg runId "$GITHUB_RUN_ID" \
-            --arg commitId "$COMMIT_ID" \
-            --arg commitMessage "$COMMIT_MESSAGE" \
-            '
-            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-            ({started: "🟣 *Started:*", success: "🟢 *Success:*", failure: "🔴 *Failure:*", cancelled: "🟡 *Cancelled:*"}[$state] // error("Unknown state \($state)")) as $heading
-            | ($commitMessage | split("\n") | map(select(test("\\S")))) as $lines
-            | ([$commitMessage | capture("^Merge pull request #(?<number>[0-9]+) ").number][0]) as $pullRequestNumber
-            | $serverUrl + "/" + $repository as $repositoryUrl
-            | {
-                text: ([
-                  "\($heading) \($workflow | esc) `\($refName | esc)`",
-                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] // "" | esc)",
-                  ($lines[1:][] | "> \(. | esc)"),
-                  ([(if $pullRequestNumber then "<\($repositoryUrl)/pull/\($pullRequestNumber)|Pull request #\($pullRequestNumber)>" else empty end), "<\($repositoryUrl)/actions/runs/\($runId)|Workflow logs>"] | join(" · "))
-                ] | join("\n")),
-                unfurl_links: false,
-                unfurl_media: false
-              }
-            ' > "$RUNNER_TEMP/slack-payload.json"
-        env:
-          SLACK_STATE: started
-          COMMIT_ID: ${{ github.event.head_commit.id }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-      - name: Post to Slack
-        uses: slackapi/slack-github-action@v4.1.0
+      - name: Post the Started message to Slack
+        uses: smplrspace/slack-deploy-action@v1
         with:
-          webhook: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
-          webhook-type: incoming-webhook
-          payload-file-path: ${{ runner.temp }}/slack-payload.json
+          webhook-url: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
+          state: started
 
   deploy:
     name: Deploy docs
@@ -77,41 +44,8 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - name: Build the Slack message
-        run: |
-          jq -n \
-            --arg state "$SLACK_STATE" \
-            --arg workflow "$GITHUB_WORKFLOW" \
-            --arg refName "$GITHUB_REF_NAME" \
-            --arg serverUrl "$GITHUB_SERVER_URL" \
-            --arg repository "$GITHUB_REPOSITORY" \
-            --arg runId "$GITHUB_RUN_ID" \
-            --arg commitId "$COMMIT_ID" \
-            --arg commitMessage "$COMMIT_MESSAGE" \
-            '
-            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-            ({started: "🟣 *Started:*", success: "🟢 *Success:*", failure: "🔴 *Failure:*", cancelled: "🟡 *Cancelled:*"}[$state] // error("Unknown state \($state)")) as $heading
-            | ($commitMessage | split("\n") | map(select(test("\\S")))) as $lines
-            | ([$commitMessage | capture("^Merge pull request #(?<number>[0-9]+) ").number][0]) as $pullRequestNumber
-            | $serverUrl + "/" + $repository as $repositoryUrl
-            | {
-                text: ([
-                  "\($heading) \($workflow | esc) `\($refName | esc)`",
-                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] // "" | esc)",
-                  ($lines[1:][] | "> \(. | esc)"),
-                  ([(if $pullRequestNumber then "<\($repositoryUrl)/pull/\($pullRequestNumber)|Pull request #\($pullRequestNumber)>" else empty end), "<\($repositoryUrl)/actions/runs/\($runId)|Workflow logs>"] | join(" · "))
-                ] | join("\n")),
-                unfurl_links: false,
-                unfurl_media: false
-              }
-            ' > "$RUNNER_TEMP/slack-payload.json"
-        env:
-          SLACK_STATE: ${{ needs.deploy.result }}
-          COMMIT_ID: ${{ github.event.head_commit.id }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-      - name: Post to Slack
-        uses: slackapi/slack-github-action@v4.1.0
+      - name: Post the end state to Slack
+        uses: smplrspace/slack-deploy-action@v1
         with:
-          webhook: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
-          webhook-type: incoming-webhook
-          payload-file-path: ${{ runner.temp }}/slack-payload.json
+          webhook-url: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
+          needs-results: ${{ join(needs.*.result, ',') }}
