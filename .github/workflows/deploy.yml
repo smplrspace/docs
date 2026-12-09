@@ -31,7 +31,7 @@ jobs:
             | {
                 text: ([
                   "\($heading) \($workflow | esc) `\($refName | esc)`",
-                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] | esc)",
+                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] // "" | esc)",
                   ($lines[1:][] | "> \(. | esc)"),
                   ([(if $pullRequestNumber then "<\($repositoryUrl)/pull/\($pullRequestNumber)|Pull request #\($pullRequestNumber)>" else empty end), "<\($repositoryUrl)/actions/runs/\($runId)|Workflow logs>"] | join(" · "))
                 ] | join("\n")),
@@ -97,7 +97,7 @@ jobs:
             | {
                 text: ([
                   "\($heading) \($workflow | esc) `\($refName | esc)`",
-                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] | esc)",
+                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] // "" | esc)",
                   ($lines[1:][] | "> \(. | esc)"),
                   ([(if $pullRequestNumber then "<\($repositoryUrl)/pull/\($pullRequestNumber)|Pull request #\($pullRequestNumber)>" else empty end), "<\($repositoryUrl)/actions/runs/\($runId)|Workflow logs>"] | join(" · "))
                 ] | join("\n")),
