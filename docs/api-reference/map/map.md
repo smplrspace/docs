@@ -58,6 +58,7 @@ map.startViewer({
   protectScroll?: boolean
   map3dBuildings?: boolean
   enableSatelliteButton?: boolean
+  controlsTheme?: 'light' | 'dark' | 'auto'
 }) => Promise<void>
 ```
 
@@ -79,6 +80,7 @@ map.startViewer({
 - `protectScroll` - _optional_ - lets you force users to use cmd/ctrl + scroll to zoom on desktop, and two fingers to interact with the viewer on touch screens (leaving one-finger scroll free for the page). This allows you implement cooperative gestures easily in apps where the viewer is part of a scrollable page.
 - `map3dBuildings` - _optional_ - set this to false to disable Mapbox's 3D buildings rendering when starting the viewer. You can also control this dynamically using the methods described on the [Buildings page](/api-reference/map/buildings#control-3d-buildings). _Default value: true_.
 - `enableSatelliteButton` - _optional_ - set this to true to add a satellite toggle button to the map controls. Clicking it switches between the Smplrspace default map style and satellite view. _Default value: false_.
+- `controlsTheme` - _optional_ - lets you choose the colors of the control buttons: 'light' (white buttons), 'dark' (dark buttons) or 'auto', which turns them dark while the map is dark, at night or after [`setTheme('dark')`](#theme). The buttons also turn dark when a basement level is shown. _Default value: 'auto'_.
 
 Calling `startViewer` returns a `Promise` ([MDN docs](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise)) which resolves when the viewer is ready. This lets you use `Promise.then().catch()` or `async/await` with a `try/catch` block to react when the viewer is ready, or to handle errors that may occur. It is an alternative to providing `onReady` and `onError` callback methods. You may choose the option that suits the most your environment or coding style.
 
@@ -180,6 +182,66 @@ map.hideLoader() => void
 ```
 
 There is also the `forceLoader` option on [`startViewer`](#start-the-viewer) to manage the initial state.
+
+## Time of day
+
+You can set the position of the sun, which changes the light, the shadows cast by the buildings, the sky, and how the windows of your spaces glow at night.
+
+```ts
+map.setTimeOfDay({
+  preset?: 'night' | 'dusk' | 'dawn' | 'day'
+  altitude?: number
+  time?: Date | string
+  date?: string
+  timeZone?: string
+  location?: { lat: number, lng: number }
+}) => void
+```
+
+Every option is optional. With no option at all, the sun is where it is right now at the center of the map. Choose the moment in one of two ways:
+
+- `preset` picks a moment of the day. Each preset is a height of the sun above the horizon, found on the given `date` at the given `location`: 'night' is a sun 16 degrees below the horizon in the evening, 'dusk' is 8 degrees below in the evening, 'dawn' is 4 degrees above in the morning, and 'day' is 40 degrees above in the morning. Where the sun never reaches that height on that day (in the polar regions, for example), the closest moment of the day is used. `altitude` is an optional number of degrees, from -90 to 90, that replaces the height of the sun of the preset, and it is only valid together with `preset`.
+- `time` picks an exact moment. It can be a `Date`, an ISO string with its offset like "2026-06-21T18:30:00+08:00" (in which case `date` and `timeZone` are not needed), or a clock time like "18:30".
+
+The other options refine the moment:
+
+- `date` is a day like "2026-06-21". _Default value: today_.
+- `timeZone` is the time zone of a clock `time`, like "Asia/Singapore". Without it, the time is the local solar time of the `location`: 12:00 is when the sun is highest.
+- `location` is where the sun is computed. _Default value: the center of the map_. When you do not provide it, the sun follows the map as users move it across the world.
+
+You cannot use `preset` together with `time`, and the map throws an error for options that contradict each other or that are not valid.
+
+```ts
+// the sun at dusk, today
+map.setTimeOfDay({ preset: 'dusk' })
+
+// a summer evening in Singapore
+map.setTimeOfDay({
+  time: '18:30',
+  date: '2026-06-21',
+  timeZone: 'Asia/Singapore',
+  location: { lat: 1.3521, lng: 103.8198 },
+})
+
+// right now, at the center of the map
+map.setTimeOfDay({})
+```
+
+You can call `setTimeOfDay` right after [`startViewer`](#start-the-viewer), without waiting for the viewer to be ready: the call is applied as soon as the map has loaded. The sun is kept when you change the map style, including through [`setStyle`](#changing-the-map-style). The last call to `setTimeOfDay` or `setTheme` wins.
+
+:::note
+The sun does not move on its own, so call `setTimeOfDay` again when you want another moment. A map style that is not built on Mapbox's Standard style keeps its own light.
+:::
+
+## Theme
+
+```ts
+map.setTheme(theme: 'light' | 'dark') => void
+```
+
+`setTheme('dark')` gives the map its night look, and `setTheme('light')` gives back the light of the map style. Use [`setTimeOfDay`](#time-of-day) instead when you want to choose the position of the sun. The last call to `setTimeOfDay` or `setTheme` wins, and like `setTimeOfDay` it can be called right after [`startViewer`](#start-the-viewer).
+
+With the default `controlsTheme` of 'auto', the control buttons turn dark together with the map. See [`startViewer`](#start-the-viewer).
 
 ## Full Mapbox SDK
 
