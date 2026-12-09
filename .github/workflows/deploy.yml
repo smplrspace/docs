@@ -5,19 +5,50 @@ on:
       - main
 
 jobs:
-  clickup-headsup:
-    name: ClickUp heads-up
+  slack-headsup:
+    name: Slack heads-up
+    # Best effort. A Slack failure must not block the deploy.
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - name: Call ClickUp api
-        uses: smplrspace/clickup-chat-action@v1.0.2
-        with:
-          workspace-id: 3887534
-          channel-id: 3pmde-14775 # dev
-          message: |
-            🟣 Started: ${{ github.workflow}}
+      - name: Build the Slack message
+        run: |
+          jq -n \
+            --arg state "$SLACK_STATE" \
+            --arg workflow "$GITHUB_WORKFLOW" \
+            --arg refName "$GITHUB_REF_NAME" \
+            --arg serverUrl "$GITHUB_SERVER_URL" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg runId "$GITHUB_RUN_ID" \
+            --arg commitId "$COMMIT_ID" \
+            --arg commitMessage "$COMMIT_MESSAGE" \
+            '
+            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+            ({started: "🟣 *Started:*", success: "🟢 *Success:*", failure: "🔴 *Failure:*", cancelled: "🟡 *Cancelled:*"}[$state] // error("Unknown state \($state)")) as $heading
+            | ($commitMessage | split("\n") | map(select(test("\\S")))) as $lines
+            | ([$commitMessage | capture("^Merge pull request #(?<number>[0-9]+) ").number][0]) as $pullRequestNumber
+            | $serverUrl + "/" + $repository as $repositoryUrl
+            | {
+                text: ([
+                  "\($heading) \($workflow | esc) `\($refName | esc)`",
+                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] | esc)",
+                  ($lines[1:][] | "> \(. | esc)"),
+                  ([(if $pullRequestNumber then "<\($repositoryUrl)/pull/\($pullRequestNumber)|Pull request #\($pullRequestNumber)>" else empty end), "<\($repositoryUrl)/actions/runs/\($runId)|Workflow logs>"] | join(" · "))
+                ] | join("\n")),
+                unfurl_links: false,
+                unfurl_media: false
+              }
+            ' > "$RUNNER_TEMP/slack-payload.json"
         env:
-          CLICKUP_TOKEN: ${{ secrets.CLICKUP_BEEBOP_API_KEY }}
+          SLACK_STATE: started
+          COMMIT_ID: ${{ github.event.head_commit.id }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      - name: Post to Slack
+        uses: slackapi/slack-github-action@v4.1.0
+        with:
+          webhook: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload-file-path: ${{ runner.temp }}/slack-payload.json
 
   deploy:
     name: Deploy docs
@@ -37,21 +68,50 @@ jobs:
           # write deployment status to github
           githubToken: ${{ secrets.PRIVATE_ACCESS_TOKEN_DEPLOYMENTS }}
 
-  clickup-notification:
-    name: ClickUp notification
+  slack-notification:
+    name: Slack notification
     if: always()
     needs:
       - deploy
+    # Best effort. A Slack failure must not turn a run that deployed red.
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - uses: martialonline/workflow-status@v3
-        id: check
-      - name: Call ClickUp api
-        uses: smplrspace/clickup-chat-action@v1.0.2
-        with:
-          workspace-id: 3887534
-          channel-id: 3pmde-14775 # dev
-          status-update: true
-          status: ${{ steps.check.outputs.status }}
+      - name: Build the Slack message
+        run: |
+          jq -n \
+            --arg state "$SLACK_STATE" \
+            --arg workflow "$GITHUB_WORKFLOW" \
+            --arg refName "$GITHUB_REF_NAME" \
+            --arg serverUrl "$GITHUB_SERVER_URL" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg runId "$GITHUB_RUN_ID" \
+            --arg commitId "$COMMIT_ID" \
+            --arg commitMessage "$COMMIT_MESSAGE" \
+            '
+            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+            ({started: "🟣 *Started:*", success: "🟢 *Success:*", failure: "🔴 *Failure:*", cancelled: "🟡 *Cancelled:*"}[$state] // error("Unknown state \($state)")) as $heading
+            | ($commitMessage | split("\n") | map(select(test("\\S")))) as $lines
+            | ([$commitMessage | capture("^Merge pull request #(?<number>[0-9]+) ").number][0]) as $pullRequestNumber
+            | $serverUrl + "/" + $repository as $repositoryUrl
+            | {
+                text: ([
+                  "\($heading) \($workflow | esc) `\($refName | esc)`",
+                  "> <\($repositoryUrl)/commit/\($commitId)|\($commitId[0:7])> \($lines[0] | esc)",
+                  ($lines[1:][] | "> \(. | esc)"),
+                  ([(if $pullRequestNumber then "<\($repositoryUrl)/pull/\($pullRequestNumber)|Pull request #\($pullRequestNumber)>" else empty end), "<\($repositoryUrl)/actions/runs/\($runId)|Workflow logs>"] | join(" · "))
+                ] | join("\n")),
+                unfurl_links: false,
+                unfurl_media: false
+              }
+            ' > "$RUNNER_TEMP/slack-payload.json"
         env:
-          CLICKUP_TOKEN: ${{ secrets.CLICKUP_BEEBOP_API_KEY }}
+          SLACK_STATE: ${{ needs.deploy.result }}
+          COMMIT_ID: ${{ github.event.head_commit.id }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      - name: Post to Slack
+        uses: slackapi/slack-github-action@v4.1.0
+        with:
+          webhook: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload-file-path: ${{ runner.temp }}/slack-payload.json
