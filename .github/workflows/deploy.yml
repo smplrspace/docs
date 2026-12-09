@@ -5,19 +5,17 @@ on:
       - main
 
 jobs:
-  clickup-headsup:
-    name: ClickUp heads-up
+  slack-headsup:
+    name: Slack heads-up
+    # Best effort. A Slack failure must not block the deploy.
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - name: Call ClickUp api
-        uses: smplrspace/clickup-chat-action@v1.0.2
+      - name: Post the Started message to Slack
+        uses: smplrspace/slack-deploy-action@v1
         with:
-          workspace-id: 3887534
-          channel-id: 3pmde-14775 # dev
-          message: |
-            🟣 Started: ${{ github.workflow}}
-        env:
-          CLICKUP_TOKEN: ${{ secrets.CLICKUP_BEEBOP_API_KEY }}
+          webhook-url: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
+          state: started
 
   deploy:
     name: Deploy docs
@@ -37,21 +35,17 @@ jobs:
           # write deployment status to github
           githubToken: ${{ secrets.PRIVATE_ACCESS_TOKEN_DEPLOYMENTS }}
 
-  clickup-notification:
-    name: ClickUp notification
+  slack-notification:
+    name: Slack notification
     if: always()
     needs:
       - deploy
+    # Best effort. A Slack failure must not turn a run that deployed red.
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - uses: martialonline/workflow-status@v3
-        id: check
-      - name: Call ClickUp api
-        uses: smplrspace/clickup-chat-action@v1.0.2
+      - name: Post the end state to Slack
+        uses: smplrspace/slack-deploy-action@v1
         with:
-          workspace-id: 3887534
-          channel-id: 3pmde-14775 # dev
-          status-update: true
-          status: ${{ steps.check.outputs.status }}
-        env:
-          CLICKUP_TOKEN: ${{ secrets.CLICKUP_BEEBOP_API_KEY }}
+          webhook-url: ${{ secrets.SLACK_DEVS_WEBHOOK_URL }}
+          needs-results: ${{ join(needs.*.result, ',') }}
