@@ -71,8 +71,8 @@ map.startViewer({
 - `loadingMessage` - _optional_ - lets you override the text displayed while the space is loading. This can be change dynamically as well, see [UI controls](#ui-controls). _Default value: "Loading map"_.
 - `forceLoader` - _optional_ - provides programmatic control to whether the loader should be displayed or not. By default we display it while loading the map and initial spaces provided by `spaceIds`, but you can control this if you load your own data as well. This option is more of a forced initial state, and then you can be change whether the loader is visible dynamically, see [UI controls](#ui-controls). _Default value: false._
 - `onReady` - _optional_ - is called once the map is ready, so that you can call the methods of the viewer. You may alternatively use the promise returned by startViewer, which resolves at the same moment. When you pass two or more spaces, they can appear on the map after `onReady`, so use `onSpacesReady` to act on them.
-- `onSpacesReady` - _optional_ - is called once the spaces passed to `startViewer` are on the map, and again after each [`addSpacesById`](/api-reference/map/buildings#add-spaces-by-id). `spaceIds` lists all the spaces on the map, and a space that could not be loaded is not in the list. It is always called after `onReady` and after the camera has framed the spaces, so this is the place to call [`flyToSpace`](#focus-on-a-specific-space). If you add spaces several times in a row, or while others are still loading, you can get a single call for all of them. It is not called when you remove spaces, or at the start if you pass no space.
-- `onError` - _optional_ - is called if an error occur that crashes the viewer. You may alternatively use the promise returned by startViewer to catch errors.
+- `onSpacesReady` - _optional_ - is called once the spaces passed to `startViewer` are on the map, and again after each [`addSpacesById`](/api-reference/map/buildings#add-spaces-by-id). `spaceIds` lists all the spaces on the map, and a space that could not be loaded is not in the list. `onSpacesReady` is always called after `onReady`, and after any automatic framing of the spaces is over, so this is the place to call [`flyToSpace`](#focus-on-a-specific-space). If you add spaces several times in a row, or while other spaces are still loading, you can get a single call for all of them. It is not called when you remove spaces, or at the start if you pass no space.
+- `onError` - _optional_ - is called if an error occur that crashes the viewer, or if the only space passed to `startViewer` cannot be loaded. In the second case the map still starts and `onReady` is called, but the promise returned by startViewer is rejected. You may alternatively use that promise to catch errors.
 - `onSpaceClick` - _optional_ - is called when the user clicks a 3D space, and provide data about which space and which level where clicked.
 - `hideNavigationButtons` - _optional_ - set this to true if you want the user to control the camera but want to remove the navigation buttons. Mouse, touch and keyboard inputs will work while the buttons are hidden. _Default value: false_
 - `hideLevelPicker` - _optional_ - set this to true if you want to remove the level picker from the viewer. Levels can still be controlled programmatically, so you could use your own buttons or logic. _Default value: false_
@@ -106,7 +106,7 @@ To check if the viewer is ready for API methods to be called, you can do:
 map.isViewerReady() => boolean
 ```
 
-It returns `true` from the moment `onReady` is called until you call `remove`. Before that, the methods that need the map throw an error, such as those for the camera, picking mode, data layers, spaces, the map style, 3D buildings, time of day, and theme. To set up the loader while the map loads, use the `loadingMessage` and `forceLoader` options of [`startViewer`](#start-the-viewer).
+It returns `true` from the moment `onReady` is called until you call `remove`. Before that, calling a method that needs the map throws an error. This is the case for reading and setting the camera position, flying to spaces, picking mode, adding and updating data layers, adding and removing spaces, the map style, 3D buildings, time of day, and theme. Other calls, such as zooming or removing a data layer, are ignored. To set up the loader while the map loads, use the `loadingMessage` and `forceLoader` options of [`startViewer`](#start-the-viewer).
 
 You can also check that the viewer has been started:
 
@@ -178,9 +178,11 @@ In case their is a single space rendered, this method will be equivalent to call
 
 ## UI controls
 
+The methods below throw an error right after `startViewer`, while the viewer itself is still loading. Please use the `loadingMessage` and `forceLoader` options of [`startViewer`](#start-the-viewer) to set the initial state.
+
 ### Change the loading message
 
-You can change the loading message any time as follow. This doesn't impact whether the loader is displayed or not.
+You can change the loading message as follow. This doesn't impact whether the loader is displayed or not.
 
 ```ts
 map.updateLoadingMessage(message: string) => void
@@ -190,7 +192,7 @@ There is also the `loadingMessage` option on [`startViewer`](#start-the-viewer) 
 
 ### Control the loader
 
-You can control whether the loader is displayed or not anytime with the following functions.
+You can control whether the loader is displayed or not with the following functions.
 
 ```ts
 map.showLoader() => void
@@ -204,7 +206,7 @@ There is also the `forceLoader` option on [`startViewer`](#start-the-viewer) to 
 You can set the position of the sun, which changes the light, the shadows cast by the buildings, the sky, and how the windows of your spaces glow at night.
 
 ```ts
-map.setTimeOfDay(options: TimeOfDayOptions) => void
+map.setTimeOfDay(options?: TimeOfDayOptions) => void
 
 interface TimeOfDayOptions {
   preset?: 'night' | 'dusk' | 'dawn' | 'day'
