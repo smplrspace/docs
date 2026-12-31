@@ -173,7 +173,7 @@ type FlyToSpaceOptions = EasingOptions & {
 
 :::warning Deprecation
 
-The `animate` option of `flyToSpace` is deprecated. Please use `motion: 'jump'` instead of `animate: false`, and remove `animate: true`, since the camera flies by default.
+The `animate` option of `flyToSpace` is deprecated and will be removed on June 29, 2027. Please use `motion: 'jump'` instead of `animate: false`, and remove `animate: true`, since the camera flies by default.
 
 :::
 
