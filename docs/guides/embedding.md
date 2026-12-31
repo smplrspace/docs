@@ -120,6 +120,8 @@ Each token can be scoped to control which spaces it can access:
 
 When using a project-scoped token, QueryClient operations are scoped accordingly. For example, [`listSpaces`](/api-reference/queryclient/spaces#listspaces) will only return spaces in the token's projects, and [`createSpace`](/api-reference/queryclient/spaces#createspace) can automatically add the new space to one of the token's authorized projects via the `addToProjectId` parameter.
 
+A token scoped to spaces or projects can also read your organization's full equipment catalog, including your custom 3D models, because the embedded editor needs the catalog to open.
+
 ### Authorized domains
 
 Another efficient way to secure access to your floor plans is to restrict which domains are authorized to make requests to access them. To manage the authorized domains, head to the Developers page in the Smplrspace app, which is accessible from the main menu. You can add as many authorized domains or subdomains as you need. You can use wildcards such as `*.smplrspace.com` to allow multiple subdomains. We use glob patterns and match them using [minimatch](https://github.com/isaacs/minimatch). The default value is `*` and allows any domain. An empty value behaves like `*`.
