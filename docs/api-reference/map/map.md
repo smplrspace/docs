@@ -46,6 +46,7 @@ map.startViewer({
   loadingMessage?: string
   forceLoader?: boolean
   onReady?: () => void
+  onSpacesReady?: ({ spaceIds }: { spaceIds: string[] }) => void
   onError?: (errorMessage: string) => void
   onSpaceClick?: ({ space, levelIndex }: { space: object | undefined; levelIndex: number }) => void
   hideNavigationButtons?: boolean
@@ -59,16 +60,19 @@ map.startViewer({
   map3dBuildings?: boolean
   enableSatelliteButton?: boolean
   controlsTheme?: 'light' | 'dark' | 'auto'
+  theme?: 'light' | 'dark'
+  timeOfDay?: TimeOfDayOptions
 }) => Promise<void>
 ```
 
 - `spaceIds` - _optional_ - lets you specify the Smplrspace ID ("spc_xxx") of the spaces to render on the map when initializing the viewer. You can also do that dynamically as described on the [Building page](/api-reference/map/buildings).
 - `hash` - _optional_ - lets you choose whether to automatically sync the map location to the hash fragment of the page's URL. This makes it for easy to share links to specific map locations. It relies on Mapbox's corresponding [parameter](https://docs.mapbox.com/mapbox-gl-js/api/map/#map-parameters) which supports turning it on (the hash would be the whole URL hash), or providing a custom hash key to avoid conflict with other hash parameters. _Default value: false_.
-- `fitNewSpacesInScreen` - _optional_ - lets you choose whether to automatically recenter the map to fit all the spaces when the spaces rendered on the map change. You can also center the map using [`fitAllSpacesInScreen`](#fit-all-spaces-in-screen). _Default value: true._
+- `fitNewSpacesInScreen` - _optional_ - lets you choose whether to automatically recenter the map to fit all the spaces when the spaces rendered on the map change. You can also center the map using [`fitAllSpacesInScreen`](#fit-all-spaces-in-screen). When the spaces passed to `startViewer` appear after `onReady` and the camera has moved in the meantime, we leave the camera where it is. _Default value: true._
 - `loadingMessage` - _optional_ - lets you override the text displayed while the space is loading. This can be change dynamically as well, see [UI controls](#ui-controls). _Default value: "Loading map"_.
 - `forceLoader` - _optional_ - provides programmatic control to whether the loader should be displayed or not. By default we display it while loading the map and initial spaces provided by `spaceIds`, but you can control this if you load your own data as well. This option is more of a forced initial state, and then you can be change whether the loader is visible dynamically, see [UI controls](#ui-controls). _Default value: false._
-- `onReady` - _optional_ - is called once the viewer's initial render is done. You may alternatively use the promise returned by startViewer, which resolves when the viewer is ready.
-- `onError` - _optional_ - is called if an error occur that crashes the viewer. You may alternatively use the promise returned by startViewer to catch errors.
+- `onReady` - _optional_ - is called once the map is ready, so that you can call the methods of the viewer. You may alternatively use the promise returned by startViewer, which resolves at the same moment. When you pass two or more spaces, they can appear on the map after `onReady`, so use `onSpacesReady` to act on them.
+- `onSpacesReady` - _optional_ - is called once the spaces passed to `startViewer` are on the map, and again after each [`addSpacesById`](/api-reference/map/buildings#add-spaces-by-id). `spaceIds` lists all the spaces on the map, and a space that could not be loaded is not in the list. `onSpacesReady` is always called after `onReady`, and after any automatic framing of the spaces is over, so this is the place to call [`flyToSpace`](#focus-on-a-specific-space). If you add spaces several times in a row, or while other spaces are still loading, you can get a single call for all of them. It is not called when you remove spaces, or at the start if you pass no space.
+- `onError` - _optional_ - is called if an error occurs that crashes the viewer, or if the only space passed to `startViewer` cannot be loaded. In the second case the map still starts and `onReady` is called, but the promise returned by startViewer is rejected. The rejection carries no value, so please use `onError` to get the message.
 - `onSpaceClick` - _optional_ - is called when the user clicks a 3D space, and provide data about which space and which level where clicked.
 - `hideNavigationButtons` - _optional_ - set this to true if you want the user to control the camera but want to remove the navigation buttons. Mouse, touch and keyboard inputs will work while the buttons are hidden. _Default value: false_
 - `hideLevelPicker` - _optional_ - set this to true if you want to remove the level picker from the viewer. Levels can still be controlled programmatically, so you could use your own buttons or logic. _Default value: false_
@@ -81,6 +85,8 @@ map.startViewer({
 - `map3dBuildings` - _optional_ - set this to false to disable Mapbox's 3D buildings rendering when starting the viewer. You can also control this dynamically using the methods described on the [Buildings page](/api-reference/map/buildings#control-3d-buildings). _Default value: true_.
 - `enableSatelliteButton` - _optional_ - set this to true to add a satellite toggle button to the map controls. Clicking it switches between the Smplrspace default map style and satellite view. _Default value: false_.
 - `controlsTheme` - _optional_ - lets you choose the colors of the control buttons: 'light' (white buttons), 'dark' (dark buttons) or 'auto', which turns them dark while the map is dark, at night or after [`setTheme('dark')`](#theme). The buttons also turn dark when a basement level is shown. _Default value: 'auto'_.
+- `theme` - _optional_ - lets you start the map with its light or dark look, as [`setTheme`](#theme) does. You cannot pass both `theme` and `timeOfDay`.
+- `timeOfDay` - _optional_ - lets you start the map with the sun at a given position. It takes the same options as [`setTimeOfDay`](#time-of-day).
 
 Calling `startViewer` returns a `Promise` ([MDN docs](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise)) which resolves when the viewer is ready. This lets you use `Promise.then().catch()` or `async/await` with a `try/catch` block to react when the viewer is ready, or to handle errors that may occur. It is an alternative to providing `onReady` and `onError` callback methods. You may choose the option that suits the most your environment or coding style.
 
@@ -94,11 +100,21 @@ map.remove() => void
 
 ### Check if the viewer is ready
 
-To check if the viewer has finished initializing and is ready for API methods to be called, you can do:
+To check if the viewer is ready for API methods to be called, you can do:
+
+```ts
+map.isViewerReady() => boolean
+```
+
+It returns `true` from the moment `onReady` is called until you call `remove`. Before that, calling a method that needs the map throws an error. This is the case for reading and setting the camera position, flying to spaces, picking mode, adding and updating data layers, adding and removing spaces, the map style, 3D buildings, time of day, and theme. Some calls, such as zooming or removing a data layer, do not throw, but they may have no effect, so please wait for `onReady` before you call them. To set up the loader while the map loads, use the `loadingMessage` and `forceLoader` options of [`startViewer`](#start-the-viewer).
+
+You can also check that the viewer has been started:
 
 ```ts
 map.isViewerStarted() => boolean
 ```
+
+It returns `true` as soon as you call `startViewer`, so it does not tell you that the viewer is ready.
 
 ## Picking mode
 
@@ -144,27 +160,49 @@ The map viewer includes a full SDK to render data layers. Learn more [on this pa
 You can change automatically "fly" the map to a specific space, by providing the space's identifier as follow:
 
 ```ts
-map.flyToSpace(spaceId: string, options?: EasingOptions) => void
+map.flyToSpace(spaceId: string, options?: FlyToSpaceOptions) => void
+
+type FlyToSpaceOptions = EasingOptions & {
+  motion?: 'jump' | 'fly' | 'ease'
+}
 ```
 
-- `spaceId` - unique identifier of the space in Smplrspace, something like "spc_xxx".
-- `options` - are camera animation options as per [Mapbox's documentation](https://docs.mapbox.com/mapbox-gl-js/api/map/#map%23flyto). Search `flyTo` on that page in case it doesn't navigate to it automatically.
+- `spaceId` - unique identifier of the space in Smplrspace, something like "spc_xxx". If that space is not on the map, the camera does not move and we log a warning in the console.
+- `motion` - _optional_ - how the camera moves to the space. Use `jump` to move it instantly, `fly` to follow a curved, flight-like path, or `ease` to follow a straight path. _Default value: 'fly'._
+- The other `options` are camera animation options, such as `speed`, `duration`, or `padding`, as per [Mapbox's documentation](https://docs.mapbox.com/mapbox-gl-js/api/map/#map%23flyto). Search `flyTo` on that page in case it doesn't navigate to it automatically.
+
+:::warning Deprecation
+
+The `animate` option of `flyToSpace` is deprecated and will be removed on June 29, 2027. Please use `motion: 'jump'` instead of `animate: false`, and remove `animate: true`, since the camera flies by default.
+
+:::
 
 ### Fit all spaces in screen
 
 You can change automatically "fly" the map to an overview point, showing all rendered spaces, as follow:
 
 ```ts
-map.fitAllSpacesInScreen() => void
+map.fitAllSpacesInScreen(options?: CameraMotionOptions) => void
+
+type CameraMotionOptions =
+  | { motion?: 'fly'; speed?: number }
+  | { motion: 'jump' }
+  | { motion: 'ease'; duration?: number }
 ```
 
-In case their is a single space rendered, this method will be equivalent to calling [`flyToSpace`](#focus-on-a-specific-space) on that space.
+- `motion` - _optional_ - how the camera moves to the overview point, with the same values as for [`flyToSpace`](#focus-on-a-specific-space). _Default value: 'fly'._
+- `speed` - _optional_ - the speed of the `fly` movement.
+- `duration` - _optional_ - the duration of the `ease` movement, in milliseconds.
+
+In case there is a single space rendered, this method will be equivalent to calling [`flyToSpace`](#focus-on-a-specific-space) on that space.
 
 ## UI controls
 
+The methods below throw an error right after `startViewer`, while the viewer itself is still loading. Please use the `loadingMessage` and `forceLoader` options of [`startViewer`](#start-the-viewer) to set the initial state.
+
 ### Change the loading message
 
-You can change the loading message any time as follow. This doesn't impact whether the loader is displayed or not.
+You can change the loading message as follows. This does not change whether the loader is displayed.
 
 ```ts
 map.updateLoadingMessage(message: string) => void
@@ -174,7 +212,7 @@ There is also the `loadingMessage` option on [`startViewer`](#start-the-viewer) 
 
 ### Control the loader
 
-You can control whether the loader is displayed or not anytime with the following functions.
+You can control whether the loader is displayed or not with the following functions.
 
 ```ts
 map.showLoader() => void
@@ -188,14 +226,16 @@ There is also the `forceLoader` option on [`startViewer`](#start-the-viewer) to 
 You can set the position of the sun, which changes the light, the shadows cast by the buildings, the sky, and how the windows of your spaces glow at night.
 
 ```ts
-map.setTimeOfDay({
+map.setTimeOfDay(options?: TimeOfDayOptions) => void
+
+interface TimeOfDayOptions {
   preset?: 'night' | 'dusk' | 'dawn' | 'day'
   altitude?: number
   time?: Date | string
   date?: string
   timeZone?: string
   location?: { lat: number, lng: number }
-}) => void
+}
 ```
 
 Every option is optional. With no option at all, the sun is where it is right now at the center of the map. Choose the moment in one of two ways:
@@ -227,7 +267,7 @@ map.setTimeOfDay({
 map.setTimeOfDay({})
 ```
 
-You can call `setTimeOfDay` right after [`startViewer`](#start-the-viewer), without waiting for the viewer to be ready: the call is applied as soon as the map has loaded. The sun is kept when you change the map style, including through [`setStyle`](#changing-the-map-style). The last call to `setTimeOfDay` or `setTheme` wins.
+Call `setTimeOfDay` once the viewer is ready. To start the map with a given sun, use the `timeOfDay` option of [`startViewer`](#start-the-viewer) instead. The sun is kept when you change the map style, including through [`setStyle`](#changing-the-map-style). The last call to `setTimeOfDay` or `setTheme` wins.
 
 :::note
 The sun does not move on its own, so call `setTimeOfDay` again when you want another moment. A map style that is not built on Mapbox's Standard style keeps its own light.
@@ -239,7 +279,7 @@ The sun does not move on its own, so call `setTimeOfDay` again when you want ano
 map.setTheme(theme: 'light' | 'dark') => void
 ```
 
-`setTheme('dark')` gives the map its night look, and `setTheme('light')` gives back the light of the map style. Use [`setTimeOfDay`](#time-of-day) instead when you want to choose the position of the sun. The last call to `setTimeOfDay` or `setTheme` wins, and like `setTimeOfDay` it can be called right after [`startViewer`](#start-the-viewer).
+`setTheme('dark')` gives the map its night look, and `setTheme('light')` gives back the light of the map style. Use [`setTimeOfDay`](#time-of-day) instead when you want to choose the position of the sun. The last call to `setTimeOfDay` or `setTheme` wins. Call `setTheme` once the viewer is ready, or use the `theme` option of [`startViewer`](#start-the-viewer) to start the map with a given look.
 
 With the default `controlsTheme` of 'auto', the control buttons turn dark together with the map. See [`startViewer`](#start-the-viewer).
 
@@ -250,6 +290,8 @@ The Smplrspace map viewer is built on top of [Mapbox GL JS](https://docs.mapbox.
 ```ts
 map.mapbox() => mapboxgl.Map | undefined
 ```
+
+It throws an error before you call `startViewer`, and it can return `undefined` until `onReady` is called.
 
 The methods below are Smplrspace improved alternatives to the Mapbox ones.
 

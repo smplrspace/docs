@@ -82,11 +82,21 @@ space.remove() => void
 
 ### Check if the viewer is ready
 
-To check if the viewer has finished initializing and is ready for API methods to be called, you can do:
+To check if the viewer is ready for API methods to be called, you can do:
+
+```ts
+space.isViewerReady() => boolean
+```
+
+It returns `true` from the moment `onReady` is called until you call `remove`.
+
+You can also check that the viewer has been started:
 
 ```ts
 space.isViewerStarted() => boolean
 ```
+
+It returns `true` as soon as you call `startViewer`, so it does not tell you that the viewer is ready.
 
 ### Zero-latency space definition query
 

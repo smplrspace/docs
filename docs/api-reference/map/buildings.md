@@ -17,6 +17,8 @@ To list the spaces that are currently rendered in the viewer by their IDs (somet
 map.getCurrentSpaceIds() => string[]
 ```
 
+The list is empty until the spaces are loaded. Use the `onSpacesReady` option of [`startViewer`](/api-reference/map/overview#start-the-viewer) to know when they are on the map.
+
 ### Add spaces by ID
 
 To fetch spaces from your Smplrspace account and render them on the map, call the following method. Note that the spaces need to be georeferenced within the platform.
