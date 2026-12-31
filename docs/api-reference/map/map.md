@@ -160,21 +160,41 @@ The map viewer includes a full SDK to render data layers. Learn more [on this pa
 You can change automatically "fly" the map to a specific space, by providing the space's identifier as follow:
 
 ```ts
-map.flyToSpace(spaceId: string, options?: EasingOptions) => void
+map.flyToSpace(spaceId: string, options?: FlyToSpaceOptions) => void
+
+type FlyToSpaceOptions = EasingOptions & {
+  motion?: 'jump' | 'fly' | 'ease'
+}
 ```
 
 - `spaceId` - unique identifier of the space in Smplrspace, something like "spc_xxx". If that space is not on the map, the camera does not move and we log a warning in the console.
-- `options` - are camera animation options as per [Mapbox's documentation](https://docs.mapbox.com/mapbox-gl-js/api/map/#map%23flyto). Search `flyTo` on that page in case it doesn't navigate to it automatically.
+- `motion` - _optional_ - how the camera moves to the space. Use `jump` to move it instantly, `fly` to follow a curved, flight-like path, or `ease` to follow a straight path. _Default value: 'fly'._
+- The other `options` are camera animation options, such as `speed`, `duration`, or `padding`, as per [Mapbox's documentation](https://docs.mapbox.com/mapbox-gl-js/api/map/#map%23flyto). Search `flyTo` on that page in case it doesn't navigate to it automatically.
+
+:::warning Deprecation
+
+The `animate` option of `flyToSpace` is deprecated. Please use `motion: 'jump'` instead of `animate: false`, and remove `animate: true`, since the camera flies by default.
+
+:::
 
 ### Fit all spaces in screen
 
 You can change automatically "fly" the map to an overview point, showing all rendered spaces, as follow:
 
 ```ts
-map.fitAllSpacesInScreen() => void
+map.fitAllSpacesInScreen(options?: CameraMotionOptions) => void
+
+type CameraMotionOptions =
+  | { motion?: 'fly'; speed?: number }
+  | { motion: 'jump' }
+  | { motion: 'ease'; duration?: number }
 ```
 
-In case their is a single space rendered, this method will be equivalent to calling [`flyToSpace`](#focus-on-a-specific-space) on that space.
+- `motion` - _optional_ - how the camera moves to the overview point, with the same values as for [`flyToSpace`](#focus-on-a-specific-space). _Default value: 'fly'._
+- `speed` - _optional_ - the speed of the `fly` movement.
+- `duration` - _optional_ - the duration of the `ease` movement, in milliseconds.
+
+In case there is a single space rendered, this method will be equivalent to calling [`flyToSpace`](#focus-on-a-specific-space) on that space.
 
 ## UI controls
 

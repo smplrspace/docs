@@ -129,8 +129,10 @@ type CameraMotion =
 This is the programmatic equivalent to pressing the reset view button in the camera controls:
 
 ```ts
-space.resetCamera() => void
+map.resetCamera(options?: CameraMotionOptions) => void
 ```
+
+The `options` choose how the camera moves, as for [`fitAllSpacesInScreen`](/api-reference/map/overview#fit-all-spaces-in-screen).
 
 If a `cameraPlacement` value was provided when calling [`startViewer`](/api-reference/map/overview#start-the-viewer), it uses that location. Else, it calls [`fitAllSpacesInScreen`](/api-reference/map/overview#fit-all-spaces-in-screen).
 
